@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# uv / virtual environment — each developer creates their own locally.
+# uv.lock IS committed (it pins exact versions); .venv is NOT.
+.venv/
+
+# OS / editor cruft
+.DS_Store
+.idea/
+.vscode/
