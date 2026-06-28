@@ -18,6 +18,7 @@ shared dataset, the application source, evaluation harnesses, and tests for the 
 │       └── tagging_logic.md    # How allergen & vegan flags are derived
 ├── src/                   # Application source code (the agent / app logic)
 │   ├── agent/             #   Core agent orchestration / reasoning loop / langragh
+│   │   └── nebius_model.py  # Factory for Nebius Token Factory models (LLM + embeddings)
 │   ├── tools/             #   Tools the agent can call (queries, calculations, weather etc.)
 │   ├── database/          #   Database access layer for nutrition.db - SQLLite setup
 │   ├── knowledge/         #   Knowledge / retrieval resources for the agent - RAG
@@ -26,7 +27,11 @@ shared dataset, the application source, evaluation harnesses, and tests for the 
 │   └── platform/          #   memory read/write, guardrails, logging(debugging purposes)
 ├── evals/                 # Evaluation harnesses and datasets for measuring agent quality
 ├── tests/                 # Automated tests
-│   └── sql_tests.py       #   Data-integrity tests against data/nutrition.db
+│   ├── sql_tests.py       #   Data-integrity tests against data/nutrition.db
+│   └── test_nebius_tool_calling.py  # Live Nebius chat + tool-calling smoke test (skips w/o key)
+├── .env.example           # Template for required env vars (copy to .env)
+├── .env                   # Your local secrets — NEBIUS_API_KEY (gitignored, never committed)
+├── .gitignore             # Excludes .venv/, .env, caches, …
 ├── pyproject.toml         # Project metadata + dependencies (managed by uv)
 ├── uv.lock                # Locked, exact dependency versions — committed for reproducibility
 └── README.md              # This file
@@ -112,7 +117,8 @@ uv sync
 
 That's it. `uv sync` reads `pyproject.toml` + `uv.lock`, creates a `.venv/` in the
 project root, and installs the exact pinned dependencies (`pydantic` for the
-data models, plus `pytest` for tests).
+data models, `openai` + `python-dotenv` for the Nebius model client, plus
+`pytest` for tests).
 uv also installs the correct Python version (3.13) automatically if you don't
 have it.
 
@@ -150,6 +156,68 @@ to exit the activated shell.
 
 After adding or removing, commit the updated `pyproject.toml` **and** `uv.lock`
 so teammates get the change on their next `uv sync`.
+
+## Using a Nebius model (LLM or embeddings)
+
+The app talks to hosted models on **Nebius Token Factory** through one factory in
+[`src/agent/nebius_model.py`](src/agent/nebius_model.py). Creating a model is the
+**same call regardless of model type** — you just pass the model id you want.
+Pass a chat model id to get an LLM, or an embedding model id to get an embedder.
+
+### One-time setup
+
+1. Copy the template and add your key (the `.env` file is gitignored):
+   ```bash
+   cp .env.example .env
+   ```
+2. Create a key at <https://tokenfactory.nebius.com/> and set it in `.env`:
+   ```dotenv
+   NEBIUS_API_KEY=your_key_here
+   # NEBIUS_BASE_URL is optional; defaults to the Token Factory endpoint.
+   ```
+
+The key is read **only from the environment** — never pass it as an argument.
+
+### Invoking from another module
+
+```python
+from agent.nebius_model import create_model
+
+# --- LLM / agent use: hard-code a chat model id ---
+llm = create_model("meta-llama/Llama-3.3-70B-Instruct", temperature=0.2)
+resp = llm.chat([{"role": "user", "content": "Suggest a high-protein lunch."}])
+print(resp.choices[0].message.content)
+
+# --- Tool calling: pass tools=[...] (OpenAI tool schema) ---
+resp = llm.chat(messages, tools=[my_tool_schema], tool_choice="auto")
+tool_calls = resp.choices[0].message.tool_calls
+
+# --- Embedding use: hard-code an embedding model id ---
+embedder = create_model("Qwen/Qwen3-Embedding-8B")
+vectors = embedder.embed(["oats and berries", "grilled chicken salad"])
+```
+
+Notes:
+- `create_model(model_id, **defaults)` — `model_id` is required; `**defaults`
+  (e.g. `temperature=0.2`) apply to every request from that instance.
+- `.chat()` hits the chat-completions endpoint; `.embed()` hits the embeddings
+  endpoint. Use the one matching the model id you passed.
+- Imports assume `src/` is on the path. Modules already under `src/` import as
+  `from agent.nebius_model import ...`; scripts/tests outside `src/` add it first
+  (see [`tests/test_nebius_tool_calling.py`](tests/test_nebius_tool_calling.py)).
+- Confirm current model ids against the
+  [Token Factory catalog](https://tokenfactory.nebius.com/) — availability changes.
+
+### Verifying it works
+
+A live tool-calling test ships in
+[`tests/test_nebius_tool_calling.py`](tests/test_nebius_tool_calling.py). It
+**skips automatically** until `NEBIUS_API_KEY` is set, then runs a real
+round-trip (model requests a tool → we execute it → model uses the result):
+
+```bash
+uv run pytest tests/test_nebius_tool_calling.py -v -s
+```
 
 ## Working with the database
 

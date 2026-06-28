@@ -3,10 +3,17 @@ name = "agentic-ai-certification-meal-plan-assistant-group-project"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "openai>=2.44.0",
     "pydantic>=2.13.4",
+    "python-dotenv>=1.2.2",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Discover both `test_*.py` and `*_tests.py` (e.g. sql_tests.py).
+python_files = ["test_*.py", "*_tests.py"]
