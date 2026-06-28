@@ -7,6 +7,11 @@ __pycache__/
 # uv.lock IS committed (it pins exact versions); .venv is NOT.
 .venv/
 
+# Secrets / local config — never commit real API keys.
+.env
+.env.*
+!.env.example
+
 # OS / editor cruft
 .DS_Store
 .idea/
