@@ -14,7 +14,7 @@ __pycache__/
 
 # ChromaDB knowledge-base store — regenerable from the source PDF via
 # scripts/build_knowledge_base.py, so it is not committed.
-data/chroma/
+# data/chroma/
 
 # OS / editor cruft
 .DS_Store
