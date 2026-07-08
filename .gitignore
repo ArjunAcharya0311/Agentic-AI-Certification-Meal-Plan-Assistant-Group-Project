@@ -12,6 +12,10 @@ __pycache__/
 .env.*
 !.env.example
 
+# ChromaDB knowledge-base store — regenerable from the source PDF via
+# scripts/build_knowledge_base.py, so it is not committed.
+data/chroma/
+
 # OS / editor cruft
 .DS_Store
 .idea/
